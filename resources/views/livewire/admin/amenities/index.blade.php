@@ -205,6 +205,9 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
         $this->showEditor = true;
     }
 
+    public ?int $inventoryItemId = null;
+    public string $stockPerUnit = '1';
+
     public function startEditing(int $amenityId): void
     {
         $amenity = Amenity::query()
@@ -228,6 +231,8 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
         $this->requestLimitCottage = (string) $amenity->requestLimitFor('Cottage');
         $this->requestLimitRoom = (string) $amenity->requestLimitFor('Room');
         $this->requestLimitFunctionHall = (string) $amenity->requestLimitFor('Function Hall');
+        $this->inventoryItemId = $amenity->inventory_item_id;
+        $this->stockPerUnit = (string) ($amenity->stock_per_unit ?? '1');
 
         $this->resetValidation();
         $this->showEditor = true;
@@ -250,6 +255,8 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
         $this->requestLimitCottage = '10';
         $this->requestLimitRoom = '10';
         $this->requestLimitFunctionHall = '10';
+        $this->inventoryItemId = null;
+        $this->stockPerUnit = '1';
 
         $this->resetValidation();
     }
@@ -327,6 +334,11 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
         $limitRoom = (int) $validated['requestLimitRoom'];
         $limitFunctionHall = (int) $validated['requestLimitFunctionHall'];
 
+        $this->validate([
+            'inventoryItemId' => ['nullable', 'exists:tbl_inventory_item,id'],
+            'stockPerUnit' => ['required', 'decimal:0,2', 'min:0.01', 'max:9999'],
+        ]);
+
         DB::transaction(function () use (
             $name,
             $description,
@@ -336,6 +348,7 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
             $limitRoom,
             $limitFunctionHall,
         ): void {
+            // Livewire sends an empty choice as null, which unlinks the item.
             $amenityName = AmenityName::query()
                 ->whereRaw(
                     'LOWER(amenity_name) = ?',
@@ -381,6 +394,8 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
                 'request_limit_cottage' => $limitCottage,
                 'request_limit_room' => $limitRoom,
                 'request_limit_function_hall' => $limitFunctionHall,
+                'inventory_item_id' => $this->inventoryItemId,
+                'stock_per_unit' => $this->stockPerUnit,
             ];
 
             if ($this->editingId !== null) {
@@ -691,6 +706,16 @@ new #[Layout('layouts.app')] #[Title('Amenity Management - Olaer Spring Resort')
                         </div>
                     @endif
 
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <flux:select wire:model="inventoryItemId" label="Inventory item">
+                            <option value="">Not tracked</option>
+                            @foreach (\App\Models\InventoryItem::orderBy('name')->get() as $item)
+                                <option value="{{ $item->id }}">{{ $item->name }} ({{ $item->quantity }} {{ $item->unit }})</option>
+                            @endforeach
+                        </flux:select>
+                        <flux:input wire:model="stockPerUnit" label="Stock used per amenity" type="number" step="0.01" min="0.01" />
+                    </div>
 
                     <div class="flex justify-end gap-3 pt-2">
                         <flux:button

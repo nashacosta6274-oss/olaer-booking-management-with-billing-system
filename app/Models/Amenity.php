@@ -25,6 +25,8 @@ class Amenity extends Model
         'request_limit_cottage',
         'request_limit_room',
         'request_limit_function_hall',
+        'inventory_item_id',
+        'stock_per_unit',
     ];
 
     protected function casts(): array

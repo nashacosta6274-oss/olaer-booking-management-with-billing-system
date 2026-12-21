@@ -81,6 +81,14 @@ Volt::route('/admin/activity-logs', 'admin.activity-logs.index')
     ->middleware(['auth', 'active', 'role:Admin'])
     ->name('admin.activity-logs.index');
 
+Volt::route('/admin/payroll', 'admin.payroll.index')
+    ->middleware(['auth', 'active', 'role:Admin'])
+    ->name('admin.payroll.index');
+
+Volt::route('/admin/inventory', 'admin.inventory.index')
+    ->middleware(['auth', 'active', 'role:Admin'])
+    ->name('admin.inventory.index');
+
 // Cashier Routes
 Volt::route('/cashier/dashboard', 'cashier.dashboard')
     ->middleware(['auth', 'active', 'role:Cashier'])

@@ -325,6 +325,33 @@ class AmenityRequestWorkflowService
         }
     }
 
+    /** Takes delivered amenities out of stock. Amenities without a linked item are skipped. */
+    private function deductInventory(AmenityRequest $request, int $userId): void
+    {
+        $needed = [];
+
+        foreach ($request->details()->with('amenity')->get() as $detail) {
+            $itemId = $detail->amenity?->inventory_item_id;
+
+            if ($itemId) {
+                $quantity = bcmul((string) $detail->amenity->stock_per_unit, (string) $detail->amenity_quantity, 2);
+                $needed[$itemId] = bcadd($needed[$itemId] ?? '0', $quantity, 2);
+            }
+        }
+
+        ksort($needed);
+
+        foreach ($needed as $itemId => $quantity) {
+            try {
+                app(InventoryService::class)->move($itemId, 'out', $quantity, "Amenity request #{$request->amenity_request_id}", $userId);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $name = \App\Models\InventoryItem::find($itemId)?->name;
+
+                throw new InvalidArgumentException("Not enough {$name} in stock. {$e->getMessage()} Ask an admin to update the inventory.");
+            }
+        }
+    }
+
     public function markDelivered(
         int $amenityRequestId,
         int $maintenanceUserId,
@@ -380,6 +407,8 @@ class AmenityRequestWorkflowService
                 ->findOrFail((int) $request->booking_id);
 
             $this->guardBookingCanReceiveAmenityDelivery($booking);
+
+            $this->deductInventory($request, $maintenanceUserId);
 
             $request->update([
                 'amenity_request_status' => 'Delivered',
